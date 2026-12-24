@@ -10,6 +10,7 @@
   "scripts": {
     "start": "node server/index.js",
     "starting": "nodemon server/index.js",
+    "register": "node server/scripts/registerCommands.js",
     "test": ""
   },
   "dependencies": {

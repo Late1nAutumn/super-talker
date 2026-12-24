@@ -1,7 +1,9 @@
 const Discord = require("discord.js");
 const messageBot = require("./features/onMessage/bot");
+const interactionBot = require("./features/onInteraction/bot");
 const deleteChaser = require("./features/deleteChaser");
 const updateHarness = require("./features/updateHarness");
+const Monitor = require("./monitor");
 
 const WAKEUP_DURATION = 30 * 1000;
 const MINUTES_PER_COUNT = WAKEUP_DURATION / 60 / 1000;
@@ -12,16 +14,30 @@ class Bot {
       // public values
       BOT_BIRTHDAY: null,
       WAKEUP_COUNT: 0,
-      featureUsed: {
-        rollBot: 0,
-        deleteChaser: 0,
-        updateHarness: 0,
-      },
     };
+    this.monitor = new Monitor();
 
     const client = new Discord.Client({
       intents: ["GUILDS", "GUILD_MESSAGES"],
+      allowedMentions: { parse: ["users"], repliedUser: true }, // no @everyone or roles
     });
+
+    this.client = client;
+    this.monitor.start(() => client.ws.ping);
+
+    client.on("shardReady", () => this.monitor.onConnected());
+    client.on("shardResume", () => this.monitor.onConnected());
+    client.on("shardReconnecting", () => this.monitor.onDisconnected());
+    // discord.js will not reconnect after either of these
+    client.on("shardDisconnect", (event) =>
+      this.exitOnFailure("Discord connection closed", event)
+    );
+    client.on("invalidated", () =>
+      this.exitOnFailure("Discord session invalidated")
+    );
+    client.on("error", (error) =>
+      console.error("Discord client error: " + error.name)
+    );
 
     client.on("ready", () => {
       this.info.BOT_BIRTHDAY = new Date();
@@ -40,13 +56,29 @@ class Bot {
 
     client.on("messageCreate", (MSG) => messageBot(MSG, client, this));
 
+    client.on("interactionCreate", (interaction) =>
+      interactionBot.handle(interaction, client, this)
+    );
+
     client.on("messageDelete", (MSG) => deleteChaser(MSG, client, this));
 
     client.on("messageUpdate", (oldMSG, newMSG) =>
       updateHarness(oldMSG, newMSG, client, this)
     );
 
-    client.login(process.env.DISCORD_TOKEN);
+    client
+      .login(process.env.DISCORD_TOKEN)
+      .catch((error) => this.exitOnFailure("Discord login failed", error));
+  }
+
+  exitOnFailure(message, error) {
+    this.monitor.fail(message, error);
+    process.exit(1);
+  }
+
+  stop() {
+    this.monitor.stop();
+    this.client.destroy();
   }
 }
 
