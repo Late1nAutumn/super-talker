@@ -1,5 +1,5 @@
 const { FEATURES, ROLL } = require("../../constants");
-const { rollMessage } = require("../helpers");
+const { parseRange, rollMessage } = require("../helpers");
 
 module.exports = {
   // Run "npm run register" after changing this
@@ -8,29 +8,17 @@ module.exports = {
     description: `Roll a number, ${ROLL.DEFAULT_LOW} to ${ROLL.DEFAULT_HIGH} by default`,
     options: [
       {
-        name: ROLL.MAX_OPTION,
-        description: `Highest number, ${ROLL.DEFAULT_HIGH} by default`,
-        type: "INTEGER",
-      },
-      {
-        name: ROLL.MIN_OPTION,
-        description: `Lowest number, ${ROLL.DEFAULT_LOW} by default`,
-        type: "INTEGER",
+        name: ROLL.RANGE_OPTION,
+        description: '"5" rolls 0 to 5, "5 10" rolls 5 to 10',
+        type: "STRING",
       },
     ],
   },
 
   run: (interaction, client, bot) => {
-    const low = interaction.options.getInteger(ROLL.MIN_OPTION);
-    const high = interaction.options.getInteger(ROLL.MAX_OPTION);
+    const range = interaction.options.getString(ROLL.RANGE_OPTION) ?? "";
     interaction
-      .reply(
-        rollMessage(
-          interaction.user.username,
-          low ?? ROLL.DEFAULT_LOW,
-          high ?? ROLL.DEFAULT_HIGH
-        )
-      )
+      .reply(rollMessage(interaction.user.username, ...parseRange(range)))
       .catch((error) => bot.monitor.onSendFailed(FEATURES.ROLL_BOT, error));
 
     const used = bot.monitor.count(FEATURES.ROLL_BOT);

@@ -24,10 +24,42 @@ module.exports = {
 
   ROLL: {
     COMMAND: "roll",
-    MIN_OPTION: "min",
-    MAX_OPTION: "max",
+    RANGE_OPTION: "range",
     DEFAULT_LOW: 0,
     DEFAULT_HIGH: 100,
+  },
+
+  DATABASE: {
+    CHANNEL_NAME: "super-talker-database",
+    // Followed by the bot's ID in the channel topic, so renaming is safe
+    TOPIC_MARKER: "super-talker-database:",
+    // Start of the reference line that ends a message, see references.js
+    NOTICE_MARKER: "super-talker-notice:",
+    MESSAGE_MARKER: "super-talker-message:",
+    MESSAGES: {
+      WARNING: "warning",
+      USAGE: "usage",
+    },
+    HISTORY_LIMIT: 100, // messages searched, the most Discord returns at once
+    REQUIRED_PERMISSIONS: [
+      "VIEW_CHANNEL",
+      "SEND_MESSAGES",
+      "READ_MESSAGE_HISTORY",
+    ],
+    STATUS: {
+      NONE: "none",
+      FOREIGN: "foreign", // same name, but not made by the bot
+      BLOCKED: "blocked", // the bot lacks permissions in it
+      PUBLIC: "public", // everyone can see it
+      READY: "ready",
+    },
+    DECLINED: "declined",
+    BUTTON_PREFIX: "database",
+    ACTIONS: {
+      CREATE: "create",
+      USE: "use",
+      SKIP: "skip",
+    },
   },
 
   METRICS: {

@@ -84,10 +84,14 @@ class Monitor {
   }
 
   onSendFailed(feature, error) {
-    const type = errorType(error);
     this.count(METRICS.SEND_FAILURES);
-    this.reporter.log("error", "failed to send message", { feature, type });
-    console.error(`${feature} failed to send message: ${type}`);
+    this.onError("failed to send message", error, { feature });
+  }
+
+  onError(message, error, data = {}) {
+    const type = errorType(error);
+    this.reporter.log("error", message, { ...data, type });
+    console.error(`${message}: ${type}`, data);
   }
 
   /** The bot cannot continue; the caller is expected to exit. */

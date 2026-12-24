@@ -1,4 +1,4 @@
-const { MAX_MESSAGE_LENGTH } = require("../constants");
+const { MAX_MESSAGE_LENGTH, ROLL } = require("../constants");
 
 const FENCE = "```";
 const ELLIPSIS = "…";
@@ -16,6 +16,16 @@ module.exports = {
           .replace(/[\uD800-\uDBFF]$/, "") + ELLIPSIS; // no half emoji
     // Without the line break, a one-word first line is hidden as a language
     return `${intro}${FENCE}\n${quoted}${FENCE}`;
+  },
+
+  // "5" is 0 to 5 and "5 10" is 5 to 10; anything unusable is ignored
+  parseRange: (text) => {
+    const [first, second] = text.trim().split(/\s+/).map(parseFloat);
+    if (Number.isFinite(first) && Number.isFinite(second))
+      return [first, second];
+    // ignore negative when single param
+    const usable = Number.isFinite(first) && first >= 0;
+    return [ROLL.DEFAULT_LOW, usable ? first : ROLL.DEFAULT_HIGH];
   },
 
   // Both ends are included, in either order

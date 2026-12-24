@@ -16,6 +16,15 @@
 - `DISCORD_TOKEN` is required. `PORT` is set by Heroku only: it turns on the web page and the wakeup log
 - Use `npm ci` to install the locked versions
 
+### Database channel
+
+- Each server has a private channel `super-talker-database`. Values for a server belong there, never on the machine that runs the bot
+- The bot asks the server owner by direct message before creating it. The owner can also run `/setup`
+- What was asked or declined is read back from the direct messages, so do not delete them. The bot finds its messages by the small reference line at the end
+- On start the bot updates its warning and usage messages there, and deletes its own duplicates and messages without a reference line. It stops writing if everyone can see the channel or if it lacks permissions
+- The bot finds the channel by the marker in its topic, or by its own messages in a channel of that name
+- Creating the channel needs Manage Channels, which can be removed afterwards
+
 ### Slash commands
 
 - Run `npm run register -- <server id>` after adding or changing a command, or `npm run register -- --global` for every server

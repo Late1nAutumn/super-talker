@@ -3,6 +3,7 @@ const messageBot = require("./features/onMessage/bot");
 const interactionBot = require("./features/onInteraction/bot");
 const deleteChaser = require("./features/deleteChaser");
 const updateHarness = require("./features/updateHarness");
+const database = require("./features/database");
 const Monitor = require("./monitor");
 
 const WAKEUP_DURATION = 30 * 1000;
@@ -42,6 +43,9 @@ class Bot {
     client.on("ready", () => {
       this.info.BOT_BIRTHDAY = new Date();
       console.log("Discord bot login successful!");
+      client.guilds.cache.forEach((guild) =>
+        database.start(guild, client, this)
+      );
 
       if (process.env.PORT)
         // while not in dev
@@ -53,6 +57,8 @@ class Bot {
           this.info.WAKEUP_COUNT++;
         }, WAKEUP_DURATION);
     });
+
+    client.on("guildCreate", (guild) => database.start(guild, client, this));
 
     client.on("messageCreate", (MSG) => messageBot(MSG, client, this));
 
