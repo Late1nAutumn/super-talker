@@ -1,4 +1,5 @@
 const { FEATURES, ROLL } = require("../../constants");
+const { isTurnedOff } = require("../database");
 const { parseRange, rollMessage } = require("../helpers");
 
 module.exports = {
@@ -16,6 +17,16 @@ module.exports = {
   },
 
   run: (interaction, client, bot) => {
+    if (isTurnedOff(interaction.guild, FEATURES.ROLL_BOT, client, bot)) {
+      interaction
+        .reply({
+          content: `\`/${ROLL.COMMAND}\` is turned off in this server.`,
+          ephemeral: true,
+        })
+        .catch((error) => bot.monitor.onSendFailed(FEATURES.ROLL_BOT, error));
+      return;
+    }
+
     const range = interaction.options.getString(ROLL.RANGE_OPTION) ?? "";
     interaction
       .reply(rollMessage(interaction.user.username, ...parseRange(range)))

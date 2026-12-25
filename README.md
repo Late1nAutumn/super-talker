@@ -24,6 +24,8 @@
 - On start the bot updates its warning and usage messages there, and deletes its own duplicates and messages without a reference line. It stops writing if everyone can see the channel or if it lacks permissions
 - The bot finds the channel by the marker in its topic, or by its own messages in a channel of that name
 - `/setup public_channel` keeps a public message with the commands everyone can use. Its place is stored in the settings message of the private channel
+- The owner turns each feature on or off with the buttons of `/setup`. All are on by default, and without the channel
+- Settings are stored in the settings message only. The bot reads them once into memory, so events need no extra request. While they cannot be read, the automatic features stay quiet
 - Creating the channel needs Manage Channels, which can be removed afterwards
 
 ### Slash commands

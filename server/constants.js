@@ -68,6 +68,8 @@ module.exports = {
       USE: "use",
       SKIP: "skip",
       STOP_PUBLIC: "stop-public",
+      TURN_ON: "turn-on", // followed by one of FEATURES
+      TURN_OFF: "turn-off",
     },
   },
 

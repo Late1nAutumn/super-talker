@@ -8,6 +8,14 @@ const {
 const { statusMessage, declinedMessage, channelMessages } = require("./messages");
 const { notifyOwner, withReference } = require("./notices");
 const { refreshPublic, setPublic, stopPublic } = require("./publicUsage");
+const {
+  readSettings,
+  knownSettings,
+  forgetSettings,
+  isSettingsMessage,
+  isSettingsChannel,
+} = require("./settings");
+const { isOn, setSwitch, loadSettings } = require("./switches");
 
 const { CHANNEL_NAME, STATUS, ACTIONS, DECLINED } = DATABASE;
 
@@ -23,9 +31,14 @@ const enqueue = (guild, task) => {
   return result;
 };
 
+/** Brings the messages up to date and returns the settings they show. */
 const writeMessages = async (channel, guild, client, bot) => {
+  const settings = await readSettings(channel, client);
   const { found, extras } = await findMessages(channel, client);
-  for (const [id, text] of channelMessages(bot.info.BOT_BIRTHDAY)) {
+  for (const [id, text] of channelMessages(
+    bot.info.BOT_BIRTHDAY,
+    settings
+  )) {
     const message = found.get(id);
     if (!message) await channel.send(text);
     else if (message.content !== text) await message.edit(text);
@@ -38,6 +51,7 @@ const writeMessages = async (channel, guild, client, bot) => {
     .has("MANAGE_CHANNELS");
   if (!channel.topic?.includes(marker) && canEdit)
     await channel.setTopic([channel.topic, marker].filter(Boolean).join(" "));
+  return settings;
 };
 
 const createChannel = (guild, client) =>
@@ -53,9 +67,9 @@ const createChannel = (guild, client) =>
 const refresh = async (guild, client, bot) => {
   const state = await inspect(guild, client);
   if (state.status !== STATUS.READY) return state;
-  await writeMessages(state.channel, guild, client, bot);
+  const settings = await writeMessages(state.channel, guild, client, bot);
   const publicUsage = await refreshPublic(state.channel, guild, client, bot);
-  return { ...state, publicUsage };
+  return { ...state, settings, publicUsage };
 };
 
 /** On start or on joining a server. Never creates anything by itself. */
@@ -109,7 +123,7 @@ const act = async (action, { status, channel }, guild, client, bot) => {
 };
 
 /** Does what the button says and returns the message that replaces it. */
-const answerButton = async (action, guild, client, bot) => {
+const answerButton = async (action, feature, guild, client, bot) => {
   let note;
   try {
     const before = await inspect(guild, client);
@@ -118,14 +132,19 @@ const answerButton = async (action, guild, client, bot) => {
       if (action === ACTIONS.SKIP)
         return withReference(declinedMessage(guild), guild, DECLINED);
       note = await act(action, before, guild, client, bot);
-    } else if (
-      action === ACTIONS.STOP_PUBLIC &&
-      before.status === STATUS.READY
-    ) {
-      note = await stopPublic(before.channel, guild, client, bot);
+    } else if (before.status === STATUS.READY) {
+      if (action === ACTIONS.STOP_PUBLIC)
+        note = await stopPublic(before.channel, guild, client, bot);
+      if ([ACTIONS.TURN_ON, ACTIONS.TURN_OFF].includes(action))
+        await setSwitch(
+          before.channel,
+          client,
+          feature,
+          action === ACTIONS.TURN_ON
+        );
     }
   } catch (error) {
-    bot.monitor.onError("failed to set up the database channel", error);
+    bot.monitor.onError("failed to do what a button says", error);
     note = `Discord refused the request (${error.code ?? error.name}).`;
   }
   const state = await refresh(guild, client, bot);
@@ -133,7 +152,7 @@ const answerButton = async (action, guild, client, bot) => {
 };
 
 const handleButton = async (interaction, client, bot) => {
-  const [, action, guildId] = interaction.customId.split(":");
+  const [, action, guildId, feature] = interaction.customId.split(":");
   const guild = client.guilds.cache.get(guildId);
   try {
     if (interaction.user.id !== guild?.ownerId)
@@ -144,11 +163,62 @@ const handleButton = async (interaction, client, bot) => {
 
     await interaction.deferUpdate();
     await interaction.editReply(
-      await enqueue(guild, () => answerButton(action, guild, client, bot))
+      await enqueue(guild, () =>
+        answerButton(action, feature, guild, client, bot)
+      )
     );
   } catch (error) {
     bot.monitor.onError("failed to answer a button", error);
   }
 };
 
-module.exports = { start, check, usePublicChannel, handleButton };
+const load = (guild, client, bot) =>
+  enqueue(guild, () => loadSettings(guild, client)).catch((error) =>
+    bot.monitor.onError("failed to read the settings", error)
+  );
+
+/**
+ * Whether a feature may act by itself in this server. It stays quiet while the
+ * settings cannot be read, since the owner may have turned it off.
+ */
+const isEnabled = async (guild, feature, client, bot) => {
+  if (!guild) return true; // a direct message
+  if (!knownSettings(guild.id)) await load(guild, client, bot);
+  const settings = knownSettings(guild.id);
+  return Boolean(settings) && isOn(settings, feature);
+};
+
+/** For commands, which must answer within 3 seconds: never waits. */
+const isTurnedOff = (guild, feature, client, bot) => {
+  if (!guild) return false;
+  const settings = knownSettings(guild.id);
+  if (!settings) load(guild, client, bot);
+  return Boolean(settings) && !isOn(settings, feature);
+};
+
+/** Without its settings message a server is back to the defaults. */
+const onMessageDeleted = ({ id, guild }, client, bot) => {
+  if (!guild || !isSettingsMessage(guild.id, id)) return;
+  forgetSettings(guild.id);
+  check(guild, client, bot).catch((error) =>
+    bot.monitor.onError("failed to check the database channel", error)
+  );
+};
+
+const onChannelDeleted = ({ id, guild }) => {
+  if (guild && isSettingsChannel(guild.id, id)) forgetSettings(guild.id);
+};
+
+const onGuildLeft = (guild) => forgetSettings(guild.id);
+
+module.exports = {
+  start,
+  check,
+  usePublicChannel,
+  handleButton,
+  isEnabled,
+  isTurnedOff,
+  onMessageDeleted,
+  onChannelDeleted,
+  onGuildLeft,
+};

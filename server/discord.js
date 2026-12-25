@@ -63,7 +63,18 @@ class Bot {
       interactionBot.handle(interaction, client, this)
     );
 
-    client.on("messageDelete", (MSG) => deleteChaser(MSG, client, this));
+    client.on("messageDelete", (MSG) => {
+      database.onMessageDeleted(MSG, client, this);
+      deleteChaser(MSG, client, this);
+    });
+
+    client.on("messageDeleteBulk", (messages) =>
+      messages.forEach((MSG) => database.onMessageDeleted(MSG, client, this))
+    );
+
+    client.on("channelDelete", (channel) => database.onChannelDeleted(channel));
+
+    client.on("guildDelete", (guild) => database.onGuildLeft(guild));
 
     client.on("messageUpdate", (oldMSG, newMSG) =>
       updateHarness(oldMSG, newMSG, client, this)

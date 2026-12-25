@@ -1,8 +1,11 @@
 const { FEATURES } = require("../constants");
+const { isEnabled } = require("./database");
 const { quoteMessage } = require("./helpers");
 
-module.exports = (MSG, client, bot) => {
+module.exports = async (MSG, client, bot) => {
   if (MSG.author.bot) return;
+  if (!(await isEnabled(MSG.guild, FEATURES.DELETE_CHASER, client, bot)))
+    return;
 
   const { channelId, content, createdTimestamp } = MSG;
   const userId = MSG.author.id;

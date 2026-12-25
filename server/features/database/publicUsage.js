@@ -15,8 +15,8 @@ const fetchMessage = async (channel, id) => {
 };
 
 /** Edits the usage message in a public channel or sends it; returns its ID. */
-const writeMessage = async (channel, client, knownId) => {
-  const text = publicUsageMessage();
+const writeMessage = async (channel, client, settings, knownId) => {
+  const text = publicUsageMessage(settings);
   // The search finds a message whose ID was lost with the database channel.
   // Nothing else is touched, since the bot also answers commands here.
   const message =
@@ -55,6 +55,7 @@ const refreshPublic = async (databaseChannel, guild, client, bot) => {
     const messageId = await writeMessage(
       channel,
       client,
+      settings,
       settings.publicMessageId
     );
     if (messageId !== settings.publicMessageId)
@@ -83,7 +84,7 @@ const setPublic = async (databaseChannel, channel, guild, client, bot) => {
   const settings = await readSettings(databaseChannel, client);
   if (settings.publicChannelId === channel.id) return;
 
-  const publicMessageId = await writeMessage(channel, client);
+  const publicMessageId = await writeMessage(channel, client, settings);
   await saveSettings(databaseChannel, client, {
     ...settings,
     publicChannelId: channel.id,
