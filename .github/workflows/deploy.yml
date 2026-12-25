@@ -1,6 +1,14 @@
 name: Deploy
 
 on:
+  push:
+    branches: [main]
+    paths: # Only what changes the bot, so that editing the README does not restart it.
+      - server/**
+      - deploy/**
+      - package.json
+      - package-lock.json
+      - .github/workflows/deploy.yml
   workflow_dispatch:
     inputs:
       commit:
@@ -8,7 +16,7 @@ on:
         required: false
         type: string
       register:
-        description: Also register the slash commands for every server. Needed once per bot and after a command changes.
+        description: Also register the slash commands for every server. A push always does this.
         required: false
         type: boolean
         default: false
@@ -122,7 +130,7 @@ jobs:
                 printf '%s\n' \"\$token\" | sudo bash \"\$dir/deploy/install.sh\""
 
       - name: Register the slash commands
-        if: inputs.register
+        if: github.event_name == 'push' || inputs.register
         env:
           DISCORD_TOKEN: ${{ secrets.DISCORD_TOKEN }}
         run: '"$RUNNER_TEMP/bin/node" server/scripts/registerCommands.js --global'

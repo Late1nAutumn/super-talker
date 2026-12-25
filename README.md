@@ -35,10 +35,11 @@
 
 ### Deployment
 
-- GitHub > Actions > Deploy > Run workflow. It only runs by hand, from `main`, and needs Sonar on the VM
-- To roll back, fill in an older commit. Commits before the deployment files cannot be used
-- Tick the register option the first time a bot is deployed, and after a command changes
-- One-time setup: run Sonar's `gcp-setup.sh super-talker` in Cloud Shell, then add the repository variable `GCP_PROJECT_NUMBER` and the secret `DISCORD_TOKEN`
+- Pushing to `main` deploys the bot and registers the slash commands, unless only other files such as this one changed. The VM needs Sonar
+- To deploy by hand: GitHub > Actions > Deploy > Run workflow. Tick the register option if a command changed
+- To roll back, run it by hand with an older commit. Commits before the deployment files cannot be used. The next push deploys the latest version again
+- A failed deployment is not rolled back by itself
+- One-time setup: run Sonar's `gcp-setup.sh super-talker` in Cloud Shell, let the Google sign-in provider `github` accept `push` events from this repository, then add the repository variable `GCP_PROJECT_NUMBER` and the secret `DISCORD_TOKEN`
 - Never run the same token in two places: the bot would answer twice
 - On the VM: `systemctl status super-talker`, `sudo journalctl -u super-talker`
 - Anyone who can change `main` can run code as administrator on the VM, and the workflow logs are public
