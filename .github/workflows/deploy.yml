@@ -1,0 +1,136 @@
+name: Deploy
+
+on:
+  workflow_dispatch:
+    inputs:
+      commit:
+        description: Older commit on main to roll back to. Leave empty for the latest.
+        required: false
+        type: string
+      register:
+        description: Also register the slash commands for every server. Needed once per bot and after a command changes.
+        required: false
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+  id-token: write # Short-lived Google sign-in; no stored key.
+
+concurrency:
+  group: deploy
+
+env:
+  PROJECT: whitealbum-518706
+  VM: whitealbum-e2micro
+  ZONE: us-west1-a
+  # gcloud needs the name for OS Login; the sign-in below does not tell it.
+  CLOUDSDK_CORE_ACCOUNT: deployer@whitealbum-518706.iam.gserviceaccount.com
+  # Change both together; see SHASUMS256.txt at https://nodejs.org/dist/
+  NODE_VERSION: v24.24.0
+  NODE_SHA256: dde10a3a9dc4b3a942ecd0aef322dd9ed3ad869eebe7988cfba8101efd6ea937
+
+# The repository is public, and so are these logs: never print the token, IDs
+# or the bot's own log.
+jobs:
+  deploy:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    defaults:
+      run:
+        shell: bash # Adds pipefail.
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Check settings and pick the commit
+        env:
+          COMMIT: ${{ inputs.commit }}
+          PROJECT_NUMBER: ${{ vars.GCP_PROJECT_NUMBER }}
+          HAS_TOKEN: ${{ secrets.DISCORD_TOKEN != '' }}
+        run: |
+          [[ "$PROJECT_NUMBER" =~ ^[0-9]+$ ]] || { echo "::error::Set the repository variable GCP_PROJECT_NUMBER"; exit 1; }
+          [ "$HAS_TOKEN" = true ] || { echo "::error::Set the repository secret DISCORD_TOKEN"; exit 1; }
+          if [ -n "$COMMIT" ]; then
+            [[ "$COMMIT" =~ ^[0-9a-f]{7,40}$ ]] || { echo "::error::Not a commit id"; exit 1; }
+            git merge-base --is-ancestor "$COMMIT" HEAD || { echo "::error::That commit is not on main"; exit 1; }
+            git checkout --quiet --detach "$COMMIT"
+            [ -e deploy/install.sh ] || { echo "::error::That commit is older than the deployment files"; exit 1; }
+          fi
+          git log -1 --format='Deploying %h %s' | tee -a "$GITHUB_STEP_SUMMARY"
+
+      # Everything is prepared here: the VM is too small to run npm.
+      - name: Build the package
+        run: |
+          name="node-$NODE_VERSION-linux-x64"
+          curl -fsSL --retry 3 -o "$RUNNER_TEMP/node.tar.gz" "https://nodejs.org/dist/$NODE_VERSION/$name.tar.gz"
+          echo "$NODE_SHA256  $RUNNER_TEMP/node.tar.gz" | sha256sum --check
+          tar -xzf "$RUNNER_TEMP/node.tar.gz" -C "$RUNNER_TEMP"
+          export PATH="$RUNNER_TEMP/$name/bin:$PATH"
+          npm ci --omit=dev --ignore-scripts --no-audit --no-fund
+          node -e 'require("./server/discord")'
+          mkdir "$RUNNER_TEMP/bin"
+          cp "$RUNNER_TEMP/$name/bin/node" "$RUNNER_TEMP/bin/node"
+          tar -czf "$RUNNER_TEMP/package.tar.gz" server deploy node_modules package.json -C "$RUNNER_TEMP" bin
+
+      # A token rather than a credentials file: with a file, gcloud uses OS Login
+      # certificates, which the VM may not accept.
+      - id: google
+        uses: google-github-actions/auth@9f7340860df7cdfaba9f643d21e26ff0024a5e77 # v3.1.0
+        with:
+          project_id: ${{ env.PROJECT }}
+          workload_identity_provider: projects/${{ vars.GCP_PROJECT_NUMBER }}/locations/global/workloadIdentityPools/github/providers/github
+          service_account: ${{ env.CLOUDSDK_CORE_ACCOUNT }}
+          token_format: access_token
+          create_credentials_file: false
+
+      - name: Wait until the VM accepts the sign-in
+        env:
+          CLOUDSDK_AUTH_ACCESS_TOKEN: ${{ steps.google.outputs.access_token }}
+        run: |
+          # OS Login accounts and keys take a moment to reach the VM.
+          for try in {1..10}; do
+            if gcloud compute ssh "$VM" --project="$PROJECT" --zone="$ZONE" --tunnel-through-iap --quiet \
+              --ssh-key-expire-after=15m --command=true > "$RUNNER_TEMP/ssh.log" 2>&1; then
+              echo "The VM accepted the sign-in on try $try."
+              exit 0
+            fi
+            echo "Not accepted yet (try $try of 10)."
+            sleep 10
+          done
+          cat "$RUNNER_TEMP/ssh.log"
+          exit 1
+
+      - name: Install on the VM
+        env:
+          CLOUDSDK_AUTH_ACCESS_TOKEN: ${{ steps.google.outputs.access_token }}
+          DISCORD_TOKEN: ${{ secrets.DISCORD_TOKEN }}
+        run: |
+          # Standard input carries the Discord token on the first line, then the
+          # package, so the token is never part of a command or a file in transit.
+          { printf '%s' "$DISCORD_TOKEN" | tr -d '[:space:]'; echo; cat "$RUNNER_TEMP/package.tar.gz"; } |
+            gcloud compute ssh "$VM" --project="$PROJECT" --zone="$ZONE" --tunnel-through-iap --quiet \
+              --ssh-key-expire-after=15m --command="
+                set -eu
+                IFS= read -r token
+                dir=\$(mktemp -d)
+                trap 'rm -rf \"\$dir\"' EXIT
+                tar -xz -C \"\$dir\"
+                printf '%s\n' \"\$token\" | sudo bash \"\$dir/deploy/install.sh\""
+
+      - name: Register the slash commands
+        if: inputs.register
+        env:
+          DISCORD_TOKEN: ${{ secrets.DISCORD_TOKEN }}
+        run: '"$RUNNER_TEMP/bin/node" server/scripts/registerCommands.js --global'
+
+      - name: Remove the temporary SSH key
+        if: always() && steps.google.outputs.access_token != ''
+        env:
+          CLOUDSDK_AUTH_ACCESS_TOKEN: ${{ steps.google.outputs.access_token }}
+        run: |
+          key=~/.ssh/google_compute_engine.pub
+          [ ! -e "$key" ] || gcloud compute os-login ssh-keys remove --project="$PROJECT" --key-file="$key"

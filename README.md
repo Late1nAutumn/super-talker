@@ -12,7 +12,7 @@
 ### Info
 
 - Node 16.6 is required to make Discord.js run
-- Bot is now deployed on Heroku app
+- The bot runs on a Google Cloud VM as the service `super-talker`, see [Deployment](#deployment)
 - `DISCORD_TOKEN` is required. `PORT` is set by Heroku only: it turns on the web page and the wakeup log
 - Use `npm ci` to install the locked versions
 
@@ -30,6 +30,16 @@
 
 - Run `npm run register -- <server id>` after adding or changing a command, or `npm run register -- --global` for every server
 - The bot must be invited with the `applications.commands` scope
+
+### Deployment
+
+- GitHub > Actions > Deploy > Run workflow. It only runs by hand, from `main`, and needs Sonar on the VM
+- To roll back, fill in an older commit. Commits before the deployment files cannot be used
+- Tick the register option the first time a bot is deployed, and after a command changes
+- One-time setup: run Sonar's `gcp-setup.sh super-talker` in Cloud Shell, then add the repository variable `GCP_PROJECT_NUMBER` and the secret `DISCORD_TOKEN`
+- Never run the same token in two places: the bot would answer twice
+- On the VM: `systemctl status super-talker`, `sudo journalctl -u super-talker`
+- Anyone who can change `main` can run code as administrator on the VM, and the workflow logs are public
 
 ### Monitoring
 
