@@ -61,8 +61,26 @@ const inspect = async (guild, client) => {
   return { status: STATUS.NONE };
 };
 
+/**
+ * The database channel if there is one. Throws when it cannot be read, since
+ * Discord may then answer with an empty list and not with an error.
+ */
+const readableChannel = async (guild, client) => {
+  const { channel, status } = await inspect(guild, client);
+  if (!channel || status === STATUS.FOREIGN) return undefined;
+  const canRead = channel
+    .permissionsFor(guild.members.me)
+    .has(["VIEW_CHANNEL", "READ_MESSAGE_HISTORY"]);
+  if (!canRead)
+    throw Object.assign(new Error("cannot read the database channel"), {
+      code: "MISSING_PERMISSIONS",
+    });
+  return channel;
+};
+
 module.exports = {
   inspect,
+  readableChannel,
   checkChannel,
   findMessages,
   missingPermissions,

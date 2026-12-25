@@ -1,9 +1,10 @@
 const { DATABASE } = require("../../constants");
 const { handleButton } = require("../database");
+const reactionRoleCommand = require("./reactionRoleCommand");
 const rollCommand = require("./rollCommand");
 const setupCommand = require("./setupCommand");
 
-const COMMANDS = [rollCommand, setupCommand];
+const COMMANDS = [rollCommand, setupCommand, reactionRoleCommand];
 
 module.exports = {
   definitions: COMMANDS.map((command) => command.definition),

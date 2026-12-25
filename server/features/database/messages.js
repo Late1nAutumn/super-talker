@@ -1,6 +1,6 @@
 const { MessageActionRow, MessageButton, Util } = require("discord.js");
 const { version } = require("../../../package.json");
-const { DATABASE, FEATURES, SETUP } = require("../../constants");
+const { DATABASE, FEATURES, REACTION_ROLES, SETUP } = require("../../constants");
 const { withMessageReference } = require("./references");
 const { isOn } = require("./switches");
 
@@ -19,6 +19,7 @@ const FEATURE_NAMES = {
   [FEATURES.ROLL_BOT]: "/roll",
   [FEATURES.DELETE_CHASER]: "deleted messages",
   [FEATURES.UPDATE_HARNESS]: "edited messages",
+  [FEATURES.REACTION_ROLES]: "reaction roles",
 };
 
 const button = (guild, [action, label = BUTTONS[action].label, feature]) =>
@@ -134,6 +135,7 @@ const usageText = (startedAt, settings) => `# super-talker usage
 ${publicCommands(settings)}
 - \`/setup\`: check or set up this channel, turn features on or off, **server owner only**
 - \`/setup public_channel\`: show the commands in a public channel, **server owner only**
+- \`/${REACTION_ROLES.COMMAND}\`: let a reaction on a message give a role, **server owner only**
 ## Automatic
 ${automatic(
   settings,
@@ -146,6 +148,12 @@ ${automatic(
   FEATURES.UPDATE_HARNESS,
   "Edited messages",
   "of selected users get a reply with the original text"
+)}
+${automatic(
+  settings,
+  FEATURES.REACTION_ROLES,
+  "Reactions",
+  "on the chosen messages give a role, and taking one back removes it"
 )}
 - Messages sent before the bot started are not covered
 ## Status

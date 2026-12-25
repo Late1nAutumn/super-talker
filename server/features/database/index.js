@@ -1,4 +1,5 @@
 const { DATABASE } = require("../../constants");
+const { createQueue } = require("../queue");
 const {
   inspect,
   checkChannel,
@@ -19,17 +20,10 @@ const { isOn, setSwitch, loadSettings } = require("./switches");
 
 const { CHANNEL_NAME, STATUS, ACTIONS, DECLINED } = DATABASE;
 
-const queues = new Map(); // guild id to its last task
+const enqueueById = createQueue();
 
 /** Runs tasks of one server one by one, so nothing is created or sent twice. */
-const enqueue = (guild, task) => {
-  const result = (queues.get(guild.id) ?? Promise.resolve()).then(task);
-  queues.set(
-    guild.id,
-    result.catch(() => {})
-  );
-  return result;
-};
+const enqueue = (guild, task) => enqueueById(guild.id, task);
 
 /** Brings the messages up to date and returns the settings they show. */
 const writeMessages = async (channel, guild, client, bot) => {
@@ -212,6 +206,7 @@ const onChannelDeleted = ({ id, guild }) => {
 const onGuildLeft = (guild) => forgetSettings(guild.id);
 
 module.exports = {
+  enqueue,
   start,
   check,
   usePublicChannel,

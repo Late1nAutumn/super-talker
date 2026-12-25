@@ -6,6 +6,7 @@ const VIPList = ["227954115001450496"];
 // const VIPList = ["227954115001450496", "445074759693369346"];
 
 module.exports = async (oldMSG, newMSG, client, bot) => {
+  if (oldMSG.partial) return; // from before the start
   if (oldMSG.author.bot || !VIPList.includes(oldMSG.author.id)) return;
 
   const s1 = oldMSG.content,

@@ -3,7 +3,7 @@ const { isEnabled } = require("./database");
 const { quoteMessage } = require("./helpers");
 
 module.exports = async (MSG, client, bot) => {
-  if (MSG.author.bot) return;
+  if (MSG.partial || MSG.author.bot) return; // partial: from before the start
   if (!(await isEnabled(MSG.guild, FEATURES.DELETE_CHASER, client, bot)))
     return;
 

@@ -20,6 +20,7 @@ module.exports = {
     ROLL_BOT: "rollBot",
     DELETE_CHASER: "deleteChaser",
     UPDATE_HARNESS: "updateHarness",
+    REACTION_ROLES: "reactionRoles",
   },
 
   ROLL: {
@@ -32,6 +33,46 @@ module.exports = {
   SETUP: {
     COMMAND: "setup",
     PUBLIC_CHANNEL_OPTION: "public_channel",
+  },
+
+  REACTION_ROLES: {
+    COMMAND: "reaction-role",
+    SUBCOMMANDS: { ADD: "add", REMOVE: "remove", LIST: "list" },
+    OPTIONS: { MESSAGE: "message", EMOJI: "emoji", ROLE: "role" },
+    MAX_MESSAGES: 20, // per server, so the records stay within HISTORY_LIMIT
+    MAX_EMOJIS: 20, // Discord limit for different reactions on a message
+    USERS_PER_PAGE: 100, // the most Discord returns at once
+    CHANNEL_PERMISSIONS: [
+      "VIEW_CHANNEL",
+      "READ_MESSAGE_HISTORY",
+      "ADD_REACTIONS",
+    ],
+    // A role with any of these is never given by a reaction
+    REFUSED_PERMISSIONS: [
+      "ADMINISTRATOR",
+      "MANAGE_GUILD",
+      "MANAGE_ROLES",
+      "MANAGE_CHANNELS",
+      "MANAGE_WEBHOOKS",
+      "MANAGE_MESSAGES",
+      "MANAGE_THREADS",
+      "MANAGE_NICKNAMES",
+      "MANAGE_EMOJIS_AND_STICKERS",
+      "MANAGE_EVENTS",
+      "KICK_MEMBERS",
+      "BAN_MEMBERS",
+      "MODERATE_MEMBERS",
+      "MUTE_MEMBERS",
+      "DEAFEN_MEMBERS",
+      "MOVE_MEMBERS",
+      "MENTION_EVERYONE",
+      "VIEW_AUDIT_LOG",
+    ],
+    ERRORS: {
+      UNKNOWN_MEMBER: 10007,
+      UNKNOWN_EMOJI: 10014,
+      INVALID_EMOJI: "EMOJI_TYPE", // discord.js
+    },
   },
 
   DATABASE: {

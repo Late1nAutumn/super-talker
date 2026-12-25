@@ -6,6 +6,7 @@
 
 - Roll bot: use `/roll` in channels
 - Delete chaser: see what happen if someone remove messages :)
+- Reaction roles: members react to a message to get a role, set up with `/reaction-role`
 
 ## Development
 
@@ -27,6 +28,13 @@
 - The owner turns each feature on or off with the buttons of `/setup`. All are on by default, and without the channel
 - Settings are stored in the settings message only. The bot reads them once into memory, so events need no extra request. While they cannot be read, the automatic features stay quiet
 - Creating the channel needs Manage Channels, which can be removed afterwards
+
+### Reaction roles
+
+- Each chosen message has its own record in the database channel, with a copy in memory
+- The bot needs Manage Roles, and its role must be above the roles it gives. It refuses roles with moderation or management permissions
+- On start the bot gives the roles that were missed while it was offline. It never takes a role away then
+- Messages from before the start arrive as partials without author or text, so handlers must check `partial`
 
 ### Slash commands
 
