@@ -36,17 +36,6 @@ module.exports = {
     return `**${username}** rolled **${roll}** (${low} to ${high})`;
   },
 
-  headerCheck: (content, target, ignoreCase = false) => {
-    let length = target.length;
-    let header = content.slice(0, length + 1).trim(); // avoid spaces
-    if (ignoreCase)
-      return (
-        header.toLowerCase() === target.toLowerCase() &&
-        content.slice(length).trim()
-      );
-    else return header === target && content.slice(length).trim();
-  },
-
   minimumEditDistance: (s1, s2) => {
     // function from: https://www.jianshu.com/p/90af98493661
     const len1 = s1.length;

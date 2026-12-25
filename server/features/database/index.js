@@ -7,6 +7,7 @@ const {
 } = require("./inspect");
 const { statusMessage, declinedMessage, channelMessages } = require("./messages");
 const { notifyOwner, withReference } = require("./notices");
+const { refreshPublic, setPublic, stopPublic } = require("./publicUsage");
 
 const { CHANNEL_NAME, STATUS, ACTIONS, DECLINED } = DATABASE;
 
@@ -51,9 +52,10 @@ const createChannel = (guild, client) =>
 /** Checks the channel and brings its messages up to date if it can. */
 const refresh = async (guild, client, bot) => {
   const state = await inspect(guild, client);
-  if (state.status === STATUS.READY)
-    await writeMessages(state.channel, guild, client, bot);
-  return state;
+  if (state.status !== STATUS.READY) return state;
+  await writeMessages(state.channel, guild, client, bot);
+  const publicUsage = await refreshPublic(state.channel, guild, client, bot);
+  return { ...state, publicUsage };
 };
 
 /** On start or on joining a server. Never creates anything by itself. */
@@ -74,6 +76,19 @@ const start = (guild, client, bot) =>
 /** For the setup command: the current state, after an update if possible. */
 const check = (guild, client, bot) =>
   enqueue(guild, () => refresh(guild, client, bot));
+
+/** Shows the public commands in a channel; may return a note with the state. */
+const usePublicChannel = (channel, guild, client, bot) =>
+  enqueue(guild, async () => {
+    const state = await refresh(guild, client, bot);
+    if (state.status !== STATUS.READY)
+      return {
+        ...state,
+        note: "My private channel must be set up first. Then choose the public channel again.",
+      };
+    const note = await setPublic(state.channel, channel, guild, client, bot);
+    return { ...(await refresh(guild, client, bot)), note };
+  });
 
 /** Returns a note for the owner when the action could not be done. */
 const act = async (action, { status, channel }, guild, client, bot) => {
@@ -103,6 +118,11 @@ const answerButton = async (action, guild, client, bot) => {
       if (action === ACTIONS.SKIP)
         return withReference(declinedMessage(guild), guild, DECLINED);
       note = await act(action, before, guild, client, bot);
+    } else if (
+      action === ACTIONS.STOP_PUBLIC &&
+      before.status === STATUS.READY
+    ) {
+      note = await stopPublic(before.channel, guild, client, bot);
     }
   } catch (error) {
     bot.monitor.onError("failed to set up the database channel", error);
@@ -131,4 +151,4 @@ const handleButton = async (interaction, client, bot) => {
   }
 };
 
-module.exports = { start, check, handleButton };
+module.exports = { start, check, usePublicChannel, handleButton };

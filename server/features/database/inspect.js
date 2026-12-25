@@ -61,4 +61,10 @@ const inspect = async (guild, client) => {
   return { status: STATUS.NONE };
 };
 
-module.exports = { inspect, checkChannel, findMessages, topicMarker };
+module.exports = {
+  inspect,
+  checkChannel,
+  findMessages,
+  missingPermissions,
+  topicMarker,
+};

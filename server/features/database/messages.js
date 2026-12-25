@@ -1,7 +1,7 @@
 const { MessageActionRow, MessageButton, Util } = require("discord.js");
 const { version } = require("../../../package.json");
-const { DATABASE } = require("../../constants");
-const { referenceLine } = require("./references");
+const { DATABASE, SETUP } = require("../../constants");
+const { withMessageReference } = require("./references");
 
 const { CHANNEL_NAME, STATUS, ACTIONS, BUTTON_PREFIX, MESSAGES } = DATABASE;
 
@@ -9,6 +9,7 @@ const BUTTONS = {
   [ACTIONS.CREATE]: { label: "Create", style: "PRIMARY" },
   [ACTIONS.USE]: { label: "Use this channel", style: "PRIMARY" },
   [ACTIONS.SKIP]: { label: "Not now", style: "SECONDARY" },
+  [ACTIONS.STOP_PUBLIC]: { label: "Stop public usage", style: "SECONDARY" },
 };
 
 const button = (action, guild, label = BUTTONS[action].label) =>
@@ -22,6 +23,12 @@ const title = (guild) =>
 
 const PURPOSE = `- **Purpose**: holds a usage message and the bot's settings for this server
 - **Who can see it**: you, administrators and the bot. To let a role in, add it in the channel's permissions`;
+
+const publicUsageStatus = ({ channelId, problem }) => {
+  if (problem) return `not working in <#${channelId}>. ${problem}`;
+  if (channelId) return `shown in <#${channelId}>`;
+  return `off. Run \`/${SETUP.COMMAND} ${SETUP.PUBLIC_CHANNEL_OPTION}\` to show the commands in a channel`;
+};
 
 const BODIES = {
   [STATUS.NONE]: () => ({
@@ -42,8 +49,9 @@ const BODIES = {
   [STATUS.PUBLIC]: ({ channel }) => ({
     text: `My channel <#${channel.id}> is **visible to everyone**, so I stopped writing to it.\n1. Deny **View Channel** for @everyone in it\n2. Run \`/setup\` in the server`,
   }),
-  [STATUS.READY]: ({ channel }) => ({
-    text: `The channel <#${channel.id}> is set up and up to date.`,
+  [STATUS.READY]: ({ channel, publicUsage }) => ({
+    text: `- **Private channel**: <#${channel.id}> is set up and up to date\n- **Public usage**: ${publicUsageStatus(publicUsage)}`,
+    actions: publicUsage.channelId && [[ACTIONS.STOP_PUBLIC]],
   }),
 };
 
@@ -77,12 +85,21 @@ super-talker keeps its data for this server here.
 
 Renaming the channel or adding roles is fine.`;
 
+const PUBLIC_COMMANDS = `- \`/roll\`: 0 to 100
+- \`/roll 5\`: 0 to 5
+- \`/roll 5 10\`: 5 to 10`;
+
+const publicUsageMessage = () =>
+  withMessageReference(
+    `# super-talker commands\n${PUBLIC_COMMANDS}`,
+    MESSAGES.PUBLIC_USAGE
+  );
+
 const usageText = (startedAt) => `# super-talker usage
 ## Commands
-- \`/roll\` or \`;roll\`: 0 to 100
-- \`/roll 5\` or \`;roll 5\`: 0 to 5
-- \`/roll 5 10\` or \`;roll 5 10\`: 5 to 10
+${PUBLIC_COMMANDS}
 - \`/setup\`: check or set up this channel, **server owner only**
+- \`/setup public_channel\`: show the commands in a public channel, **server owner only**
 ## Automatic
 - **Deleted messages** are posted again in the same channel
 - **Edited messages** of selected users get a reply with the original text
@@ -96,9 +113,11 @@ const channelMessages = (startedAt) =>
   [
     [MESSAGES.WARNING, WARNING_TEXT],
     [MESSAGES.USAGE, usageText(startedAt)],
-  ].map(([id, text]) => [
-    id,
-    `${text}\n${referenceLine(DATABASE.MESSAGE_MARKER, id)}`,
-  ]);
+  ].map(([id, text]) => [id, withMessageReference(text, id)]);
 
-module.exports = { statusMessage, declinedMessage, channelMessages };
+module.exports = {
+  statusMessage,
+  declinedMessage,
+  channelMessages,
+  publicUsageMessage,
+};

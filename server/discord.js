@@ -1,5 +1,4 @@
 const Discord = require("discord.js");
-const messageBot = require("./features/onMessage/bot");
 const interactionBot = require("./features/onInteraction/bot");
 const deleteChaser = require("./features/deleteChaser");
 const updateHarness = require("./features/updateHarness");
@@ -59,8 +58,6 @@ class Bot {
     });
 
     client.on("guildCreate", (guild) => database.start(guild, client, this));
-
-    client.on("messageCreate", (MSG) => messageBot(MSG, client, this));
 
     client.on("interactionCreate", (interaction) =>
       interactionBot.handle(interaction, client, this)

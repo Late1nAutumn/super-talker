@@ -29,6 +29,11 @@ module.exports = {
     DEFAULT_HIGH: 100,
   },
 
+  SETUP: {
+    COMMAND: "setup",
+    PUBLIC_CHANNEL_OPTION: "public_channel",
+  },
+
   DATABASE: {
     CHANNEL_NAME: "super-talker-database",
     // Followed by the bot's ID in the channel topic, so renaming is safe
@@ -39,7 +44,10 @@ module.exports = {
     MESSAGES: {
       WARNING: "warning",
       USAGE: "usage",
+      SETTINGS: "settings",
+      PUBLIC_USAGE: "public-usage", // in the channel the owner picked
     },
+    UNKNOWN_MESSAGE_CODE: 10008, // Discord: the message was deleted
     HISTORY_LIMIT: 100, // messages searched, the most Discord returns at once
     REQUIRED_PERMISSIONS: [
       "VIEW_CHANNEL",
@@ -59,6 +67,7 @@ module.exports = {
       CREATE: "create",
       USE: "use",
       SKIP: "skip",
+      STOP_PUBLIC: "stop-public",
     },
   },
 

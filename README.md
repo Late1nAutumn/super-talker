@@ -4,7 +4,7 @@
 
 ## Features
 
-- Roll bot: use `/roll`, `;stalker roll` or `;roll` in channels
+- Roll bot: use `/roll` in channels
 - Delete chaser: see what happen if someone remove messages :)
 
 ## Development
@@ -23,6 +23,7 @@
 - What was asked or declined is read back from the direct messages, so do not delete them. The bot finds its messages by the small reference line at the end
 - On start the bot updates its warning and usage messages there, and deletes its own duplicates and messages without a reference line. It stops writing if everyone can see the channel or if it lacks permissions
 - The bot finds the channel by the marker in its topic, or by its own messages in a channel of that name
+- `/setup public_channel` keeps a public message with the commands everyone can use. Its place is stored in the settings message of the private channel
 - Creating the channel needs Manage Channels, which can be removed afterwards
 
 ### Slash commands
